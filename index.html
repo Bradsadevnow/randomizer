@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Echo | Random Question Generator</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+  <!-- Dynamic Background Particles Canvas -->
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>Echo</h1>
+          <p>Curated Question Randomizer</p>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
+          <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button id="manage-questions-btn" class="action-btn secondary">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          Configure
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Main Presenter Area -->
+      <section class="presenter-section">
+        <div class="card-container">
+          <div class="card-perspective">
+            <div id="question-card" class="question-card">
+              <div class="card-face front">
+                <div class="card-bg-gradient"></div>
+                <div class="card-content">
+                  <div class="card-header-row">
+                    <div class="card-tag rarity-tag" id="card-rarity-tag">Ready</div>
+                    <div id="timer-widget" class="timer-widget idle">
+                      <div class="timer-badge">
+                        <svg class="timer-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <span id="timer-display">--:--</span>
+                      </div>
+                      <button id="timer-toggle-btn" class="timer-btn" title="Pause / Resume Timer" aria-label="Pause or Resume Timer">
+                        <svg class="pause-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                        <svg class="play-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="question-scroll-container">
+                    <h2 id="question-text" class="question-display-text">Press "Draw Question" to start!</h2>
+                  </div>
+                  <div id="complication-banner" class="complication-banner">
+                    <span class="complication-label">⚠ Complication</span>
+                    <span id="complication-text"></span>
+                  </div>
+                  <div class="card-footer-info">
+                    <span id="card-index-badge">--</span>
+                  </div>
+                </div>
+              </div>
+              <div class="card-face back">
+                <div class="card-bg-gradient"></div>
+                <div class="card-content">
+                  <div class="card-tag">Drawing...</div>
+                  <div class="card-spinner"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-area">
+          <div class="progress-container">
+            <div class="progress-header">
+              <span class="progress-label">Session Progress</span>
+              <span id="progress-text" class="progress-stats">0 / 0 remaining</span>
+            </div>
+            <div class="progress-bar-track">
+              <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button id="draw-btn" class="main-cta-btn">
+              <span class="btn-text">Draw Question</span>
+              <div class="btn-glow"></div>
+            </button>
+            <button id="reset-btn" class="action-btn secondary text-only" title="Reset Session">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sidebar Area (History + Achievements) -->
+      <aside class="sidebar-section">
+        <div class="sidebar-card history-card">
+          <div class="sidebar-header">
+            <h3>History</h3>
+            <span id="history-count" class="badge">0</span>
+          </div>
+          <div class="history-container">
+            <ul id="history-list" class="history-list">
+              <li class="empty-history">No questions asked yet in this session.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="sidebar-card achievements-card">
+          <div class="sidebar-header">
+            <h3>Achievements</h3>
+            <span id="achievement-count" class="badge">0 / 0</span>
+          </div>
+          <div class="achievement-grid" id="achievement-grid"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Broadcast Telemetry: eight gauges, zero methodology -->
+    <section class="telemetry-section">
+      <div class="telemetry-header">
+        <div class="telemetry-title">
+          <span class="live-dot"></span>
+          <h3>Broadcast Telemetry</h3>
+          <span class="telemetry-sub">real-time · unaudited · not financial advice</span>
+        </div>
+        <div class="telemetry-model">model <code>echo-v4-turbo-preview</code> · confidence ±0.03%</div>
+      </div>
+      <div class="metric-grid" id="metric-grid"></div>
+      <div class="telemetry-footnote" id="telemetry-footnote"></div>
+    </section>
+
+    <!-- Soundboard -->
+    <section class="soundboard-section">
+      <div class="telemetry-header">
+        <div class="telemetry-title">
+          <h3>Soundboard</h3>
+          <span class="telemetry-sub">for punctuation</span>
+        </div>
+      </div>
+      <div class="soundboard-grid" id="soundboard-grid"></div>
+    </section>
+  </div>
+
+  <!-- Scrolling market data for assets that are not assets -->
+  <div class="ticker-bar">
+    <div class="ticker-track" id="ticker-track"></div>
+  </div>
+
+  <!-- Rarity screen flash -->
+  <div id="rarity-flash" class="rarity-flash"></div>
+
+  <!-- Achievement unlock toast -->
+  <div id="achievement-toast" class="achievement-toast">
+    <span class="achievement-toast-icon" id="achievement-toast-icon">🏆</span>
+    <span class="achievement-toast-body">
+      <span class="achievement-toast-kicker">Achievement Unlocked</span>
+      <span class="achievement-toast-name" id="achievement-toast-name"></span>
+      <span class="achievement-toast-desc" id="achievement-toast-desc"></span>
+    </span>
+  </div>
+
+  <!-- Settings / Question Editor Drawer Modal -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Configure Questions</h2>
+        <button id="close-modal-btn" class="close-btn" aria-label="Close Modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-help-text">Enter your questions below, one per line. They will be saved in your browser and used for the randomizer pool.</p>
+        
+        <div class="form-group">
+          <label for="questions-input">Dataset Questions (<span id="questions-count-label">0</span> total)</label>
+          <textarea id="questions-input" placeholder="Enter one question per line..."></textarea>
+        </div>
+
+        <div class="preset-section">
+          <label>Load a Preset:</label>
+          <div class="preset-buttons">
+            <button class="preset-btn" data-preset="podcast">Stream Highlights 🎙️</button>
+            <button class="preset-btn" data-preset="icebreakers">Icebreakers 🧊</button>
+            <button class="preset-btn" data-preset="deep">Deep Talk 💬</button>
+            <button class="preset-btn" data-preset="funny">Would You Rather? 🤔</button>
+          </div>
+        </div>
+
+        <div class="share-section">
+          <h3>Share with Friends</h3>
+          <p class="modal-help-text">Send this list to a friend by sending them this special link. It will automatically load your question set on their end!</p>
+          <div class="share-input-group">
+            <input type="text" id="share-link-input" readonly placeholder="Generating link...">
+            <button id="copy-share-link-btn" class="action-btn primary small">Copy Link</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="clear-all-btn" class="action-btn danger">Clear All</button>
+        <div class="footer-right-buttons">
+          <button id="cancel-settings-btn" class="action-btn secondary">Cancel</button>
+          <button id="save-settings-btn" class="action-btn primary">Save & Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast">
+    <span id="toast-message">Copied to clipboard!</span>
+  </div>
+
+  <!-- Sound effect credits and settings -->
+  <script src="app.js"></script>
+  <script src="chaos.js"></script>
+</body>
+</html>
