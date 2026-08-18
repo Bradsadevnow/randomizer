@@ -280,6 +280,71 @@
         osc.connect(gain); gain.connect(ctx.destination);
         osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.2);
       });
+    },
+
+    isKaraokePlaying: false,
+    karaokeTimer: null,
+    karaokeStep: 0,
+
+    startKaraokeBeat() {
+      if (this.isKaraokePlaying) return;
+      this.isKaraokePlaying = true;
+      this.karaokeStep = 0;
+      const ctx = this.on(); if (!ctx) return;
+      
+      const playStep = () => {
+        if (!this.isKaraokePlaying) return;
+        const now = ctx.currentTime;
+        const s = this.karaokeStep % 16;
+        
+        // Kick on beats 0, 4, 8, 12
+        if (s % 4 === 0) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.setValueAtTime(130, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.1);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.12);
+        }
+
+        // Snare on beats 4, 12
+        if (s === 4 || s === 12) {
+          const bufSrc = ctx.createBufferSource();
+          bufSrc.buffer = this.noiseBuffer(0.09);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          bufSrc.connect(gain); gain.connect(ctx.destination);
+          bufSrc.start(now); bufSrc.stop(now + 0.09);
+        }
+
+        // Bass synth chords
+        if (s % 2 === 0) {
+          const bassNotes = [130.81, 155.56, 174.61, 116.54];
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(bassNotes[Math.floor(s / 4)], now);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.16);
+        }
+
+        this.karaokeStep++;
+        this.karaokeTimer = setTimeout(playStep, 125);
+      };
+      playStep();
+    },
+
+    stopKaraokeBeat() {
+      this.isKaraokePlaying = false;
+      if (this.karaokeTimer) {
+        clearTimeout(this.karaokeTimer);
+        this.karaokeTimer = null;
+      }
     }
   };
 
@@ -342,6 +407,10 @@
     { id: 'nihilist',    icon: '💀', name: 'Nihilist',           desc: 'Reset the session having drawn nothing.' },
     { id: 'wiped',       icon: '🏁', name: 'Deck Wiped',         desc: 'Empty the entire deck in one session.' },
     { id: 'speedrun',    icon: '⚡', name: 'Speedrun Any%',      desc: 'Draw 5 questions inside 60 seconds.' },
+    { id: 'rapid_fire',  icon: '🔥', name: 'Rapid-Fire Blitz',   desc: 'Answer 3 questions under 5 seconds each.' },
+    { id: 'sit_on_deck', icon: '⌨️', name: 'Sit on the Deck',     desc: 'Accidentally hold or spam Spacebar skips.' },
+    { id: 'pause_spammer', icon: '⏸️', name: 'Timer Cheesemonger', desc: 'Rapidly toggle pause 4 times in 3 seconds.' },
+    { id: 'custom_master', icon: '🎨', name: 'Stream Architect', desc: 'Create a custom stream achievement.' },
     { id: 'twoface',     icon: '🌗', name: 'Two-Faced',          desc: 'Switch themes. Pick a side.' },
     { id: 'airhorn',     icon: '📯', name: 'Airhorn Enthusiast', desc: 'Deploy the airhorn 10 times.' },
     { id: 'snooper',     icon: '🕵️', name: 'Backstage Pass',     desc: 'Open the configuration panel.' },
@@ -626,13 +695,27 @@
 
     // --- complication roll ---
     const banner = $('complication-banner');
+    const karaokeControls = $('karaoke-controls');
     if (banner) {
       if (Math.random() < 0.30) {
-        $('complication-text').textContent = COMPLICATIONS[Math.floor(Math.random() * COMPLICATIONS.length)];
+        const complicationText = COMPLICATIONS[Math.floor(Math.random() * COMPLICATIONS.length)];
+        $('complication-text').textContent = complicationText;
         banner.classList.add('show');
         unlock('cursed');
+
+        // Check for Karaoke complication to show backing beat button
+        if (complicationText.includes('karaoke') && karaokeControls) {
+          karaokeControls.style.display = 'block';
+        } else if (karaokeControls) {
+          karaokeControls.style.display = 'none';
+          Audio.stopKaraokeBeat();
+        }
       } else {
         banner.classList.remove('show');
+        if (karaokeControls) {
+          karaokeControls.style.display = 'none';
+          Audio.stopKaraokeBeat();
+        }
       }
     }
 
@@ -650,12 +733,43 @@
     drawTimes = drawTimes.filter(t => now - t <= 60000);
     if (drawTimes.length >= 5) unlock('speedrun');
 
+    // Rapid-Fire Blitz achievement detection (< 5s between draws)
+    if (drawTimes.length >= 2) {
+      const lastTwo = drawTimes.slice(-2);
+      if (lastTwo[1] - lastTwo[0] < 5000) {
+        rapidFireCount++;
+        if (rapidFireCount >= 3) unlock('rapid_fire');
+      } else {
+        rapidFireCount = 0;
+      }
+    }
+
     // audience retention takes a hit on every question
     const ret = METRICS.find(m => m.id === 'retention');
     ret.value -= rand(0.8, 4.2);
     const cringe = METRICS.find(m => m.id === 'cringe');
     cringe.value = clamp(cringe.value + rand(-6, 9), 0, 100);
   });
+
+  // Track rapid-fire streak & spacebar sit-on-deck
+  let rapidFireCount = 0;
+  let spacePressTimes = [];
+  let pauseToggleTimes = [];
+
+  // Karaoke backing beat button listener
+  const karaokeBtn = $('karaoke-toggle-btn');
+  if (karaokeBtn) {
+    karaokeBtn.addEventListener('click', () => {
+      const textSpan = $('karaoke-btn-text');
+      if (Audio.isKaraokePlaying) {
+        Audio.stopKaraokeBeat();
+        if (textSpan) textSpan.textContent = 'Play Backing Beat';
+      } else {
+        Audio.startKaraokeBeat();
+        if (textSpan) textSpan.textContent = 'Pause Backing Beat 🎵';
+      }
+    });
+  }
 
   document.addEventListener('echo:reset', (e) => {
     const front = document.querySelector('.card-face.front');
@@ -664,6 +778,9 @@
     if (tag) { tag.textContent = 'Ready'; tag.className = 'card-tag rarity-tag'; tag.title = ''; }
     const banner = $('complication-banner');
     if (banner) banner.classList.remove('show');
+    const karaokeControls = $('karaoke-controls');
+    if (karaokeControls) karaokeControls.style.display = 'none';
+    Audio.stopKaraokeBeat();
 
     if (e.detail && e.detail.askedBefore === 0) unlock('nihilist');
 
@@ -672,14 +789,39 @@
     ret.value = 100;
     ret.history = new Array(SPARK_POINTS).fill(100);
     drawTimes = [];
+    rapidFireCount = 0;
   });
 
   document.addEventListener('echo:timerend', () => unlock('overtime'));
+  
   document.addEventListener('echo:timerpause', (e) => {
     if (e.detail && e.detail.paused) unlock('coward');
+    
+    // Track pause spamming for achievement
+    const now = Date.now();
+    pauseToggleTimes.push(now);
+    pauseToggleTimes = pauseToggleTimes.filter(t => now - t <= 3000);
+    if (pauseToggleTimes.length >= 4) unlock('pause_spammer');
   });
+
   document.addEventListener('echo:theme', () => unlock('twoface'));
   document.addEventListener('echo:configure', () => unlock('snooper'));
+
+  // Listener for Stream/Chat Custom Achievements
+  document.addEventListener('echo:add_custom_achievement', (e) => {
+    if (e.detail && e.detail.name && e.detail.desc) {
+      const customId = 'custom_' + Date.now();
+      ACHIEVEMENTS.push({
+        id: customId,
+        icon: e.detail.icon || '⭐',
+        name: e.detail.name,
+        desc: e.detail.desc
+      });
+      unlock(customId);
+      unlock('custom_master');
+      renderAchievements();
+    }
+  });
 
   // reuse the app's toast without depending on its internals
   function showChaosToast(msg) {
@@ -691,12 +833,38 @@
     setTimeout(() => toast.classList.remove('show'), 2800);
   }
 
-  // spacebar draws, unless you're typing
+  // spacebar draws, unless you're typing or sitting on the keyboard
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space') return;
     const t = e.target;
     if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
     if (document.getElementById('settings-modal').classList.contains('open')) return;
+    if (document.getElementById('audio-modal').classList.contains('open')) return;
+
+    // Check Spacebar hold protection setting
+    const protectionToggle = $('spacebar-protection-toggle');
+    const protectionActive = protectionToggle ? protectionToggle.checked : true;
+
+    // Trigger achievement if key is being held down or spammed
+    if (e.repeat) {
+      unlock('sit_on_deck');
+      if (protectionActive) {
+        e.preventDefault();
+        return; // Prevent accidental deck skipping when held
+      }
+    }
+
+    const now = Date.now();
+    spacePressTimes.push(now);
+    spacePressTimes = spacePressTimes.filter(t => now - t <= 1200);
+    if (spacePressTimes.length >= 4) {
+      unlock('sit_on_deck');
+      if (protectionActive && spacePressTimes.length > 4) {
+        e.preventDefault();
+        return;
+      }
+    }
+
     e.preventDefault();
     const btn = $('draw-btn');
     if (btn) btn.click();

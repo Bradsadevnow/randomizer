@@ -27,6 +27,9 @@
       </div>
       
       <div class="header-actions">
+        <button id="audio-settings-btn" class="icon-btn" title="Audio & Stream Routing" aria-label="Audio & Stream Routing">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
         <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
           <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -60,12 +63,22 @@
                       </button>
                     </div>
                   </div>
+
+                  <!-- Prominent Complication Banner positioned ABOVE Question Text for clear hierarchy -->
+                  <div id="complication-banner" class="complication-banner">
+                    <div class="complication-banner-top">
+                      <span class="complication-label">⚡ MODIFIER ACTIVE ⚡</span>
+                      <div id="karaoke-controls" class="karaoke-controls" style="display: none;">
+                        <button id="karaoke-toggle-btn" class="karaoke-btn" title="Toggle Karaoke Backing Beat">
+                          🎤 <span id="karaoke-btn-text">Play Backing Beat</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="complication-text" class="complication-text"></div>
+                  </div>
+
                   <div class="question-scroll-container">
                     <h2 id="question-text" class="question-display-text">Press "Draw Question" to start!</h2>
-                  </div>
-                  <div id="complication-banner" class="complication-banner">
-                    <span class="complication-label">⚠ Complication</span>
-                    <span id="complication-text"></span>
                   </div>
                   <div class="card-footer-info">
                     <span id="card-index-badge">--</span>
@@ -95,6 +108,10 @@
           </div>
 
           <div class="button-group">
+            <button id="undo-btn" class="action-btn secondary" title="Undo / Previous Question" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+              <span>Undo</span>
+            </button>
             <button id="draw-btn" class="main-cta-btn">
               <span class="btn-text">Draw Question</span>
               <div class="btn-glow"></div>
@@ -111,7 +128,7 @@
       <aside class="sidebar-section">
         <div class="sidebar-card history-card">
           <div class="sidebar-header">
-            <h3>History</h3>
+            <h3>History Ledger</h3>
             <span id="history-count" class="badge">0</span>
           </div>
           <div class="history-container">
@@ -175,11 +192,69 @@
     </span>
   </div>
 
+  <!-- Audio & Stream Routing Drawer Modal -->
+  <div id="audio-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Audio & Stream Routing</h2>
+        <button id="close-audio-modal-btn" class="close-btn" aria-label="Close Audio Settings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-help-text">Route sound effect chimes & dings directly into Streamyard / OBS virtual audio channels to prevent room speaker echo.</p>
+        
+        <div class="form-group">
+          <label for="audio-output-select">Audio Output Device (Direct Route)</label>
+          <select id="audio-output-select" class="custom-select">
+            <option value="default">Default System Audio Output</option>
+          </select>
+          <p class="field-hint" id="audio-sink-status">Direct device routing supported in Chromium browsers.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="master-volume">Master SFX Volume (<span id="volume-label">100%</span>)</label>
+          <input type="range" id="master-volume" min="0" max="150" value="100" class="range-slider">
+        </div>
+
+        <div class="toggle-option-card">
+          <div class="toggle-info">
+            <span class="toggle-title">Broadcast Audio Boost</span>
+            <span class="toggle-desc">Enhances crispness for virtual cable & Streamyard line-in feeds</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="broadcast-boost-toggle" checked>
+            <span class="slider round"></span>
+          </label>
+        </div>
+
+        <div class="toggle-option-card">
+          <div class="toggle-info">
+            <span class="toggle-title">Spacebar Hold Protection</span>
+            <span class="toggle-desc">Prevents accidental deck skips if sitting on or holding Space key</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="spacebar-protection-toggle" checked>
+            <span class="slider round"></span>
+          </label>
+        </div>
+
+        <div class="test-sound-box">
+          <button id="test-sound-btn" class="action-btn secondary">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            Play Stream Test Chime
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="save-audio-btn" class="action-btn primary full-width">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings / Question Editor Drawer Modal -->
   <div id="settings-modal" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Configure Questions</h2>
+        <h2>Configure Engine & Stream</h2>
         <button id="close-modal-btn" class="close-btn" aria-label="Close Modal">&times;</button>
       </div>
       <div class="modal-body">
@@ -194,10 +269,27 @@
           <label>Load a Preset:</label>
           <div class="preset-buttons">
             <button class="preset-btn" data-preset="podcast">Stream Highlights 🎙️</button>
+            <button class="preset-btn" data-preset="stream">Stream & Chat 📺</button>
+            <button class="preset-btn" data-preset="gaming">Gaming & Pop 🎮</button>
             <button class="preset-btn" data-preset="icebreakers">Icebreakers 🧊</button>
             <button class="preset-btn" data-preset="deep">Deep Talk 💬</button>
             <button class="preset-btn" data-preset="funny">Would You Rather? 🤔</button>
           </div>
+        </div>
+
+        <!-- Stream & Chat Custom Achievement Creator -->
+        <div class="custom-achievement-section">
+          <h3>Stream / Chat Custom Achievements</h3>
+          <p class="modal-help-text">Build custom stream achievements live with your chat!</p>
+          <div class="custom-ach-form">
+            <div class="input-row">
+              <input type="text" id="custom-ach-name" placeholder="Achievement Name (e.g. Chat Chaos)" maxlength="30">
+              <input type="text" id="custom-ach-icon" placeholder="Emoji" size="4" maxlength="4" value="⭐">
+            </div>
+            <input type="text" id="custom-ach-desc" placeholder="Criteria (e.g. Chat voted for 10 consecutive timeouts)" maxlength="80">
+            <button id="add-custom-ach-btn" class="action-btn secondary small">Add Custom Achievement</button>
+          </div>
+          <div id="custom-ach-list" class="custom-ach-list"></div>
         </div>
 
         <div class="share-section">
@@ -215,6 +307,32 @@
           <button id="cancel-settings-btn" class="action-btn secondary">Cancel</button>
           <button id="save-settings-btn" class="action-btn primary">Save & Apply</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Inspection Detail Modal -->
+  <div id="card-inspect-modal" class="modal-overlay">
+    <div class="modal-card small-card">
+      <div class="modal-header">
+        <h2>Card History Inspection</h2>
+        <button id="close-inspect-modal-btn" class="close-btn" aria-label="Close Inspector">&times;</button>
+      </div>
+      <div class="modal-body inspect-body">
+        <div class="inspect-tag-row">
+          <span id="inspect-rarity" class="card-tag rarity-tag">Common</span>
+          <span id="inspect-number" class="badge">Question #1</span>
+        </div>
+        <div id="inspect-complication" class="complication-banner inspect-banner" style="display:none;">
+          <span class="complication-label">⚡ MODIFIER</span>
+          <span id="inspect-complication-text"></span>
+        </div>
+        <div class="inspect-question-box">
+          <p id="inspect-question-text"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="restore-inspect-card-btn" class="action-btn primary full-width">Restore Card to Screen</button>
       </div>
     </div>
   </div>

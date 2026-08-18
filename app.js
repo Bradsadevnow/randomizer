@@ -265,6 +265,30 @@ const PRESETS = {
     "Would you rather always be 10 minutes late or 20 minutes early?",
     "If you were a ghost, who or what would you haunt just for fun?",
     "Would you rather have to announce every time you go to the bathroom, or never be allowed to wash your favorite shirt?"
+  ],
+  stream: [
+    "What's the most absurd reason chat has ever called for a timeout?",
+    "If chat voted 100% on a terrible choice in a game, would you obey or betray them?",
+    "What is your absolute worst livestream technical nightmare that actually happened?",
+    "What topic could instantly ignite a 500-message debate in your chat?",
+    "If you had to let chat rename your channel for a month, what name would win?",
+    "What's the most unhinged hot take you've ever delivered live on mic?",
+    "Which emote best describes your current life situation?",
+    "If your stream crashed right now, what would your opening excuse be when you reconnected?",
+    "What's the longest stream you've ever done, and at what hour did you lose your sanity?",
+    "If your stream had a final boss battle, who or what would it be?"
+  ],
+  gaming: [
+    "What is the single most frustrating video game level or boss you've ever beaten?",
+    "If you could live inside any video game world for a week without dying, which one?",
+    "What game from your childhood holds up 100% today?",
+    "What's a hugely popular video game that you secretly think is overrated?",
+    "What gaming accomplishment are you unnaturally proud of?",
+    "If you had to speedrun one retro game live on stream, which game would you pick?",
+    "What is your all-time favorite video game soundtrack?",
+    "What video game character would be the worst roommate imaginable?",
+    "Have you ever broken a controller, keyboard, or headset in gaming rage?",
+    "If you could instantly remaster one retro game with modern visuals, what would it be?"
   ]
 };
 
@@ -370,6 +394,10 @@ function initData() {
       const parsed = JSON.parse(savedState);
       if (parsed.questions && parsed.questions.length > 0) {
         state = parsed;
+        if (!Array.isArray(state.remaining) || (state.remaining.length === 0 && state.asked.length === 0)) {
+          state.remaining = [...state.questions];
+        }
+        if (!Array.isArray(state.asked)) state.asked = [];
         return;
       }
     } catch (e) {
@@ -382,6 +410,7 @@ function initData() {
   state.remaining = [...PRESETS.podcast];
   state.asked = [];
   state.currentQuestion = null;
+  saveToLocalStorage();
 }
 
 function saveToLocalStorage() {
@@ -401,7 +430,10 @@ function updateUI() {
   progressBarFill.style.width = `${percentage}%`;
 
   // Draw Button Text / State
-  if (remCount === 0) {
+  if (total === 0) {
+    drawBtn.innerHTML = `<span class="btn-text">Add Questions</span><div class="btn-glow"></div>`;
+    drawBtn.classList.remove('finished');
+  } else if (remCount === 0) {
     drawBtn.innerHTML = `<span class="btn-text">Session Finished 🎉</span><div class="btn-glow"></div>`;
     drawBtn.classList.add('finished');
   } else {
@@ -423,15 +455,15 @@ function updateUI() {
     questionCard.classList.remove('empty-state');
   } else {
     if (total === 0) {
-      questionText.textContent = "Please add some questions in the configuration panel!";
+      questionText.innerHTML = `No questions loaded in deck.<br><button id="card-load-default-btn" class="action-btn primary small" style="margin-top:1.2rem; cursor:pointer;">Load Default Questions 🎲</button>`;
       cardIndexBadge.textContent = "Empty list";
       questionCard.classList.add('empty-state');
     } else if (remCount === 0) {
       questionText.textContent = "All questions drawn! Click Reset to shuffle and start again.";
       cardIndexBadge.textContent = "Finished";
     } else {
-      questionText.textContent = "Press \"Draw Question\" to start!";
-      cardIndexBadge.textContent = `--`;
+      questionText.textContent = "Press \"Draw Question\" to start your session!";
+      cardIndexBadge.textContent = `0 of ${total}`;
     }
   }
 
@@ -543,6 +575,14 @@ function updateTimerUI() {
 
 // Action: Draw Question
 function drawQuestion() {
+  if (state.questions.length === 0) {
+    state.questions = [...PRESETS.podcast];
+    state.remaining = [...PRESETS.podcast];
+    state.asked = [];
+    state.currentQuestion = null;
+    saveToLocalStorage();
+  }
+
   if (state.remaining.length === 0) {
     // If finished, reset
     resetSession();
@@ -711,6 +751,169 @@ copyShareLinkBtn.addEventListener('click', () => {
       console.error("Could not copy link", err);
       showToast("Failed to copy link. Please manually select and copy.");
     });
+});
+
+// Card History Inspection Modal
+const cardInspectModal = document.getElementById('card-inspect-modal');
+const closeInspectModalBtn = document.getElementById('close-inspect-modal-btn');
+const restoreInspectCardBtn = document.getElementById('restore-inspect-card-btn');
+let inspectedQuestion = null;
+
+function openInspectModal(question, number) {
+  inspectedQuestion = question;
+  document.getElementById('inspect-number').textContent = `Question #${number}`;
+  document.getElementById('inspect-question-text').textContent = question;
+  if (cardInspectModal) cardInspectModal.classList.add('open');
+}
+
+function closeInspectModal() {
+  if (cardInspectModal) cardInspectModal.classList.remove('open');
+}
+
+if (closeInspectModalBtn) closeInspectModalBtn.addEventListener('click', closeInspectModal);
+if (restoreInspectCardBtn) {
+  restoreInspectCardBtn.addEventListener('click', () => {
+    if (inspectedQuestion) {
+      state.currentQuestion = inspectedQuestion;
+      updateUI();
+      closeInspectModal();
+      showToast(`Restored Question #${state.asked.indexOf(inspectedQuestion) + 1} to screen!`);
+    }
+  });
+}
+
+// Audio Settings & Routing Modal Logic
+const audioModal = document.getElementById('audio-modal');
+const audioSettingsBtn = document.getElementById('audio-settings-btn');
+const closeAudioModalBtn = document.getElementById('close-audio-modal-btn');
+const saveAudioBtn = document.getElementById('save-audio-btn');
+const audioOutputSelect = document.getElementById('audio-output-select');
+const masterVolumeInput = document.getElementById('master-volume');
+const volumeLabel = document.getElementById('volume-label');
+const testSoundBtn = document.getElementById('test-sound-btn');
+const spacebarProtectionToggle = document.getElementById('spacebar-protection-toggle');
+
+async function populateAudioDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const audioOutputs = devices.filter(d => d.kind === 'audiooutput');
+    
+    if (audioOutputSelect) {
+      audioOutputSelect.innerHTML = `<option value="default">Default System Audio Output</option>`;
+      audioOutputs.forEach(device => {
+        const option = document.createElement('option');
+        option.value = device.deviceId;
+        option.textContent = device.label || `Audio Output ${audioOutputSelect.options.length}`;
+        audioOutputSelect.appendChild(option);
+      });
+    }
+  } catch (e) {
+    console.warn("Could not enumerate audio devices:", e);
+  }
+}
+
+if (audioSettingsBtn) {
+  audioSettingsBtn.addEventListener('click', () => {
+    populateAudioDevices();
+    if (audioModal) audioModal.classList.add('open');
+  });
+}
+
+if (closeAudioModalBtn) {
+  closeAudioModalBtn.addEventListener('click', () => {
+    if (audioModal) audioModal.classList.remove('open');
+  });
+}
+
+if (saveAudioBtn) {
+  saveAudioBtn.addEventListener('click', () => {
+    if (audioModal) audioModal.classList.remove('open');
+    showToast("Audio & Routing settings applied!");
+  });
+}
+
+if (masterVolumeInput) {
+  masterVolumeInput.addEventListener('input', (e) => {
+    const val = e.target.value;
+    if (volumeLabel) volumeLabel.textContent = `${val}%`;
+    sounds.setVolume(val);
+    document.dispatchEvent(new CustomEvent('echo:volume', { detail: { volume: val } }));
+  });
+}
+
+if (audioOutputSelect) {
+  audioOutputSelect.addEventListener('change', (e) => {
+    const sinkId = e.target.value;
+    sounds.setAudioSink(sinkId);
+    document.dispatchEvent(new CustomEvent('echo:audiosink', { detail: { sinkId } }));
+  });
+}
+
+if (testSoundBtn) {
+  testSoundBtn.addEventListener('click', () => {
+    sounds.playTestChime();
+  });
+}
+
+// Custom Achievements Creator in Settings Modal
+const customAchName = document.getElementById('custom-ach-name');
+const customAchIcon = document.getElementById('custom-ach-icon');
+const customAchDesc = document.getElementById('custom-ach-desc');
+const addCustomAchBtn = document.getElementById('add-custom-ach-btn');
+
+if (addCustomAchBtn) {
+  addCustomAchBtn.addEventListener('click', () => {
+    const name = customAchName.value.trim();
+    const icon = customAchIcon.value.trim() || '⭐';
+    const desc = customAchDesc.value.trim();
+
+    if (!name || !desc) {
+      showToast("Please enter an achievement name and description!");
+      return;
+    }
+
+    document.dispatchEvent(new CustomEvent('echo:add_custom_achievement', {
+      detail: { name, icon, desc }
+    }));
+
+    customAchName.value = '';
+    customAchDesc.value = '';
+    showToast(`Custom Achievement "${name}" added!`);
+  });
+}
+
+// Global delegated click for card preset load button
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'card-load-default-btn') {
+    state.questions = [...PRESETS.podcast];
+    state.remaining = [...PRESETS.podcast];
+    state.asked = [];
+    state.currentQuestion = null;
+    saveToLocalStorage();
+    drawQuestion();
+  }
+});
+
+// Spacebar Key listener for quick draw (with input focus protection)
+let lastSpacePressTime = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.key === ' ') {
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+      return; // Do not draw if typing in a text field
+    }
+    
+    // Spacebar hold protection
+    if (spacebarProtectionToggle && spacebarProtectionToggle.checked) {
+      const now = Date.now();
+      if (now - lastSpacePressTime < 300) return; // Prevent double-trigger from spam holding
+      lastSpacePressTime = now;
+    }
+
+    e.preventDefault();
+    drawQuestion();
+  }
 });
 
 // Event Listeners for controls
